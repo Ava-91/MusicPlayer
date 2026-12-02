@@ -1,9 +1,9 @@
 name: Refresh compatible dependencies
 
 on:
-  push:
-    branches:
-      - maintenance/dependency-refresh-2026-12
+  pull_request:
+    types: [opened]
+    branches: [main]
 
 permissions:
   contents: write
@@ -14,27 +14,34 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.event.head_commit.message != 'chore(deps): refresh compatible npm versions'
+    if: github.event_name == 'pull_request' && github.event.action == 'opened'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
+        if: 'true' == 'true'
         with:
           node-version: 24
-      - name: Update compatible direct dependencies and lockfile
+      - uses: astral-sh/setup-uv@v6
+        if: 'false' == 'true'
+        with:
+          enable-cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        if: 'false' == 'true'
+      - name: Refresh dependencies and lockfiles
         run: |
-          cd .
           npm exec --yes --package npm-check-updates -- ncu -u --target minor
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit refreshed manifests and lockfile
+      - name: Commit refreshed manifests and lockfiles
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(deps): refresh compatible npm versions"
-            git push
+            git commit -m "chore(deps): refresh compatible dependency lockfiles"
+            git push origin HEAD:${{ github.event.pull_request.head.ref }}
           fi
