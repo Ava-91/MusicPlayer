@@ -224,7 +224,7 @@ cd MusicPlayer
 ### 2. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 3. Add your music
