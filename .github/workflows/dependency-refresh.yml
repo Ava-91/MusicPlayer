@@ -1,0 +1,40 @@
+name: Refresh compatible dependencies
+
+on:
+  push:
+    branches:
+      - maintenance/dependency-refresh-2026-12
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-refresh-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event.head_commit.message != 'chore(deps): refresh compatible npm versions'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Update compatible direct dependencies and lockfile
+        run: |
+          cd .
+          npm exec --yes --package npm-check-updates -- ncu -u --target minor
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit refreshed manifests and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): refresh compatible npm versions"
+            git push
+          fi
